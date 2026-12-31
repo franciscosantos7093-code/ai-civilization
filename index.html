@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Civilization sandbox</title>
+<meta name="claude:search" content="A 3D god-game sandbox where humans, elves, dwarves and orcs live their own lives. Create and keep several worlds, give people ways of thinking such as Trader, Warrior or Scholar, choose a way of life for each village, add or design animals, sculpt land, and call rain, tornadoes or meteors. Tap anyone to see why they act. A civilization simulator.">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" role="application" aria-label="3D view of the world. Arrow keys move, Q and E turn, plus and minus zoom, Enter uses the chosen tool in the middle of the view."></canvas>
+<i id="aim" aria-hidden="true"></i>
+<div id="names"></div><div id="thoughts"></div>
+
+<header id="top">
+  <button id="worldsOpen" class="icon" aria-label="Your worlds"></button>
+  <span class="stat"><b id="clock">Day 1</b></span>
+  <span class="stat"><b id="sPeople">0</b> people</span>
+  <span class="stat wide"><b id="sAnimals">0</b> animals</span>
+  <span class="stat wide"><b id="sHomes">0</b> homes</span>
+  <span class="grow"></span>
+  <button id="undo" class="icon" aria-label="Undo"></button>
+  <button id="redo" class="icon" aria-label="Redo"></button>
+  <button id="panelToggle" aria-expanded="false" aria-controls="panel">Menu</button>
+</header>
+<div id="speeds" class="widget join" role="group" aria-label="Time speed"></div>
+<button id="weather" class="widget" aria-label="Weather here. Open the climate settings."><b></b><span></span></button>
+<section id="news" class="widget" aria-label="News" hidden><button id="newsNow" aria-expanded="false" aria-controls="newsList"><span role="status"></span></button><div id="newsList" hidden></div></section>
+<canvas id="map" width="129" height="129" role="img" aria-label="Small map. Tap to go there."></canvas>
+
+<aside id="card" aria-label="Details of what you tapped" hidden>
+  <div class="row between"><h2 id="cName"></h2><span class="row"><button id="follow" aria-pressed="false">Follow</button><button id="closeCard">Close</button></span></div>
+  <label id="cMindWrap">Way of thinking <select id="cMind"></select></label>
+  <label id="cFocusWrap">Way of life <select id="cFocus"></select></label>
+  <button id="cLife" class="wide2" hidden>Life and family</button>
+  <div class="row two" id="cBodyRow"><button id="cEdit">Change body</button><button id="cAnatomy">Anatomy</button></div>
+  <div id="cBody"></div>
+  <button id="cTech" class="wide2" hidden>Discoveries</button>
+  <button id="cCharts" class="wide2" hidden>Charts of this village</button>
+  <div id="cTies"></div>
+</aside>
+
+<aside id="panel" aria-label="Menu" hidden>
+  <h2>This world</h2>
+  <label>Name <input id="worldName" type="text" maxlength="30" autocomplete="off"></label>
+  <button id="worldsOpen2" class="wide2">Your worlds</button>
+  <label>Sea level <input id="water" type="range" min="-4" max="10" step="0.25" value="0"></label>
+  <label class="check"><input id="daylight" type="checkbox"> Always daylight</label>
+  <button id="storyOpen" class="wide2">History, people, money</button>
+  <h2 id="climateTitle">Climate</h2>
+  <label>Warmth <input id="warm" type="range" min="-12" max="12" step="1" value="0"></label>
+  <label>Rain <input id="wet" type="range" min="-1" max="1" step="0.1" value="0"></label>
+  <label class="check"><input id="seasons" type="checkbox" checked> Seasons</label>
+  <label class="check"><input id="drought" type="checkbox"> Drought (no rain at all)</label>
+  <p id="climateNote" class="help"></p>
+  <h2>Villages</h2>
+  <div id="villages"></div>
+  <h2>Agreements and wars</h2>
+  <p class="help">The chiefs decide these on their own.</p>
+  <div id="pacts"></div>
+  <h2>Display</h2>
+  <label>Graphics <select id="graphics"><option value="auto">Automatic</option><option value="ultra">Ultra</option><option value="high">High</option><option value="medium">Medium</option><option value="fast">Fast</option></select></label>
+  <label>Trackpad and wheel <select id="scroll"><option value="auto">Automatic</option><option value="move">Moves the map</option><option value="zoom">Zooms</option></select></label>
+  <label class="check"><input id="showStick" type="checkbox"> Movement stick</label>
+  <label class="check"><input id="showThoughts" type="checkbox" checked> Thoughts over people</label>
+  <label class="check"><input id="showNames" type="checkbox" checked> Village names</label>
+  <label class="check"><input id="showMap" type="checkbox" checked> Small map</label>
+  <label class="check"><input id="grid" type="checkbox"> Grid</label>
+  <h2>History</h2>
+  <div id="history" class="help"></div>
+  <h2>Moving around</h2>
+  <p class="help">Phone: drag with one finger or use the stick. Pinch to zoom, twist two fingers to turn, double-tap to go closer. With a brush, one finger paints and two fingers move.</p>
+  <p class="help">Laptop: drag, or slide two fingers on the trackpad. Pinch to zoom. Hold Shift and drag to turn. Arrow keys or W A S D move, Q E turn, R F tilt, + and - zoom.</p>
+  <p class="help">Keyboard only: press Tab until the view has a frame, move with the arrow keys, and press Enter to use the tool on the dot in the middle.</p>
+  <p class="help">Mouse: wheel zooms to the pointer, right drag turns. Space pauses, [ and ] change brush size, Ctrl+Z undoes.</p>
+</aside>
+
+<div id="stick" class="widget" aria-hidden="true"><i></i></div>
+<div id="nav" class="widget" role="group" aria-label="Camera"></div>
+
+<div id="plan" class="widget" role="group" aria-label="Building preview" hidden><p id="planText"></p><div class="row"><button id="planTurn" class="icon" aria-label="Turn"></button><button id="planNo">Cancel</button><button id="planYes" class="main">Build here</button></div></div>
+<section id="stop" class="screen" role="alertdialog" aria-modal="true" aria-label="The 3D view stopped" hidden><div class="sheet small"><h1>The 3D view stopped</h1><p id="stopText"></p><button id="stopGo" class="main">Reload</button></div></section>
+
+<footer id="bottom">
+  <div class="row between"><p id="log" role="status">Opening your world…</p><button id="fold" class="icon" aria-label="Hide tools" aria-expanded="true"></button></div>
+  <div id="dock">
+    <div id="options">
+      <label id="oHow">Place <select id="how"><option value="village">A village of seven</option><option value="one">One person</option></select></label>
+      <label id="oMind">Thinks like <select id="mind"><option value="">Their own way</option></select></label>
+      <label id="oFocus">Way of life <select id="focus"><option value="">Usual for them</option></select></label>
+      <label id="oHerd">Place <select id="herd"><option value="5">A small group</option><option value="1">One</option><option value="12">A large group</option></select></label>
+      <label id="oSize">Size <input id="size" type="range" min="2" max="30" value="8"></label>
+      <label id="oStrength">Strength <input id="strength" type="range" min="1" max="10" value="5"></label>
+      <label id="oBiome">Ground <select id="biome"><option value="0">Natural</option><option value="1" selected>Grassland</option><option value="2">Forest floor</option><option value="3">Desert</option><option value="4">Beach sand</option><option value="5">Rock</option><option value="6">Snow</option></select></label>
+      <label id="oHome">Home <select id="homeKind"><option value="0">Wooden house for 3</option><option value="1">Stone house for 4</option><option value="2">Tall house for 6</option></select></label>
+      <label id="oPublic">Building <select id="publicKind"></select></label>
+      <label id="oTree">Tree <select id="tree"><option value="0">Best for the place</option><option value="1">Pine</option><option value="2">Broadleaf</option><option value="3">Palm</option></select></label>
+    </div>
+    <nav id="tools" aria-label="Tools"></nav>
+  </div>
+  <div id="groups" role="group" aria-label="Tool groups"></div>
+</footer>
+
+<section id="worlds" class="screen" role="dialog" aria-modal="true" hidden aria-label="Your worlds">
+  <div class="sheet">
+    <div class="row between"><h1>Your worlds</h1><button id="worldsClose">Close</button></div>
+    <div id="worldList"></div>
+    <p id="worldNote" class="help"></p>
+    <form id="create">
+      <h1>Create a world</h1>
+      <div class="cols">
+        <label class="tall">Name <input id="nName" type="text" maxlength="30" autocomplete="off" placeholder="New world"></label>
+        <label class="tall">Seed number <span class="row"><input id="nSeed" type="number" value="1234"><button type="button" id="nDice">Random</button></span></label>
+      </div>
+      <fieldset><legend>Shape</legend><div id="nShape" class="picks"></div></fieldset>
+      <fieldset><legend>Who lives there?</legend><div id="nRaces" class="picks"></div></fieldset>
+      <div class="cols">
+        <label class="tall">Villages <output id="nVillagesOut">5</output><input id="nVillages" aria-label="Villages" type="range" min="0" max="10" value="5"></label>
+        <label class="tall">Animals <select id="nAnimals"><option value="0">None</option><option value="1" selected>Some</option><option value="2">Many</option></select></label>
+      </div>
+      <button id="nCreate" class="main">Create world</button>
+    </form>
+  </div>
+</section>
+
+<section id="anatomy" class="screen" role="dialog" aria-modal="true" hidden aria-label="Anatomy">
+  <div class="sheet anat">
+    <div class="row between"><h1 id="aName"></h1><button id="aClose">Close</button></div>
+    <div id="aTabs" class="join" role="group" aria-label="Layer"></div>
+    <div class="anatBody"><canvas id="aView" aria-label="3D body. Drag to turn, pinch or scroll to zoom."></canvas><div id="aList"></div></div>
+  </div>
+</section>
+
+<section id="tech" class="screen" role="dialog" aria-modal="true" hidden aria-label="Discoveries">
+  <div class="sheet">
+    <div class="row between"><h1 id="tName"></h1><button id="tClose">Close</button></div>
+    <p id="tNote"></p>
+    <div id="tList"></div>
+  </div>
+</section>
+
+<section id="story" class="screen" role="dialog" aria-modal="true" hidden aria-label="The world: history, people, money and charts">
+  <div class="sheet">
+    <div class="row between"><h1>The world</h1><button id="storyClose">Close</button></div>
+    <div class="row" id="storyRow"><div id="storyTabs" class="join widget2" role="group" aria-label="View"></div><label id="scopeWrap">Show <select id="scope"></select></label></div>
+    <div id="storyBody"></div>
+  </div>
+</section>
+
+<section id="maker" class="screen" role="dialog" aria-modal="true" hidden aria-label="Design an animal">
+  <form class="sheet small" id="makerForm">
+    <div class="row between"><h1>Design an animal</h1><button type="button" id="makerClose">Close</button></div>
+    <div id="mView"></div>
+    <label class="tall">Name <input id="mName" type="text" maxlength="16" autocomplete="off" placeholder="Snow wolf"></label>
+    <div class="cols">
+      <label class="tall">Body <select id="mShape"></select></label>
+      <label class="tall">Food <select id="mEats"><option value="plants">Eats plants</option><option value="meat">Hunts animals</option></select></label>
+      <label class="tall">Colour <input id="mColor" type="color" value="#d8dde2"></label>
+      <label class="tall">Size <input id="mSize" type="range" min="0.2" max="1.8" step="0.05" value="0.6"></label>
+      <label class="tall">Speed <input id="mSpeed" type="range" min="1" max="7" step="0.5" value="4"></label>
+      <label class="tall">Strength <input id="mPower" type="range" min="2" max="100" value="30"></label>
+    </div>
+    <label class="check"><input id="mBold" type="checkbox"> Attacks people when starving</label>
+    <p id="mNote" class="help" role="status"></p>
+    <button class="main">Save animal</button>
+  </form>
+</section>
+
+<script src="js/math.js"></script>
+<script src="js/world.js"></script>
+<script src="js/peoples.js"></script>
+<script src="js/looks.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/climate.js"></script>
+<script src="js/minds.js"></script>
+<script src="js/economy.js"></script>
+<script src="js/history.js"></script>
+<script src="js/society.js"></script>
+<script src="js/politics.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/brain.js"></script>
+<script src="js/lives.js"></script>
+<script src="js/market.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/routine.js"></script>
+<script src="js/ships.js"></script>
+<script src="js/laws.js"></script>
+<script src="js/builder.js"></script>
+<script src="js/fort.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/animals.js"></script>
+<script src="js/will.js"></script>
+<script src="js/culture.js"></script>
+<script src="js/goods.js"></script>
+<script src="js/towns.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/waters.js"></script>
+<script src="js/camera.js"></script>
+<script src="js/shaders.js"></script>
+<script src="js/meshes.js"></script>
+<script src="js/bodies.js"></script>
+<script src="js/beasts.js"></script>
+<script src="js/human.js"></script>
+<script src="js/villages.js"></script>
+<script src="js/cities.js"></script>
+<script src="js/boats.js"></script>
+<script src="js/yards.js"></script>
+<script src="js/anatomy.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/plants.js"></script>
+<script src="js/fishes.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/film.js"></script>
+<script src="js/story.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/store.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
